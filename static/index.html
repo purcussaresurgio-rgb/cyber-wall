@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Global cyber posture</title>
+<style>
+:root{--bg:#08111b;--pn:#0e1925;--ln:#1c2e40;--tx:#dbe6f0;--mu:#8497aa;--lv:#3ddc97;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums}
+.app{display:grid;gap:10px;padding:10px}
+.bar{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.bar b{font-size:18px;font-weight:600}
+.tag{font-size:12px;padding:3px 8px;border:1px solid #f5b94288;color:#f5b942;border-radius:4px}
+.mu{color:var(--mu)}
+.pn{background:var(--pn);border:1px solid var(--ln);border-radius:10px}
+.slider{padding:10px;border-color:var(--lv);transition:border-color .8s}
+.steps{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.st{background:none;border:1px solid var(--ln);border-radius:8px;color:var(--mu);padding:6px 2px;cursor:pointer;font:inherit;display:flex;flex-direction:column;align-items:center;gap:2px}
+.st:focus-visible{outline:2px solid var(--tx)}
+.st .e{font-size:26px;filter:grayscale(1);opacity:.45;transition:transform .3s}
+.st.on{color:var(--tx);background:#ffffff0f;border-color:var(--lv)}
+.st.on .e{filter:none;opacity:1;transform:scale(1.3)}
+.st small{font-size:12px}
+.meter{height:6px;background:var(--ln);border-radius:3px;margin:10px 0 6px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--lv);transition:width .8s,background .8s}
+.info{display:flex;justify-content:space-between;gap:10px;font-size:13px;flex-wrap:wrap}
+.main{display:grid;grid-template-columns:1fr 330px;gap:10px;min-height:0}
+.mapw{position:relative;min-height:0;overflow:hidden}
+.mapw canvas{position:absolute;inset:0;width:100%;height:100%}
+.leg{position:absolute;left:10px;top:10px;font-size:12px;display:flex;gap:12px;flex-wrap:wrap;color:var(--mu)}
+.leg i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+.log{position:absolute;left:10px;bottom:8px;font-size:12px;line-height:1.5;color:var(--mu)}
+.side{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:hidden}
+#dg,#sg{padding:12px}
+h3{margin:0 0 8px;font-size:14px;font-weight:600}
+.row{display:grid;grid-template-columns:1fr auto 64px;gap:8px;align-items:center;padding:5px 0;border-top:1px solid var(--ln);font-size:13px}
+.row small{display:block;color:var(--mu);font-size:12px}
+@media(max-width:860px){.main{grid-template-columns:1fr}.st .e{font-size:20px}.st small{font-size:11px}}
+@media(min-width:861px){html,body{height:100%}.app{height:100%;grid-template-rows:auto auto minmax(0,1fr)}.bar b{font-size:22px}.st .e{font-size:34px}}
+@media(min-width:861px) and (max-height:800px){.row{padding:3px 0}.row small{display:none}#dg,#sg{padding:10px}.st .e{font-size:26px}}
+@media(max-width:860px){.mapw{height:84vw;min-height:330px}.leg{font-size:11px;gap:4px 10px}}
+</style></head><body>
+<div class="app">
+<header class="bar"><b>Global cyber posture</b><span class="tag">Simulated data</span><span id="clk" class="mu"></span></header>
+<section class="pn slider" id="sl"></section>
+<main class="main">
+<div class="pn mapw"><canvas id="map"></canvas><div class="leg" id="leg"></div><div class="log" id="log"></div></div>
+<aside class="side"><div class="pn" id="dg"></div><div class="pn" id="sg"></div></aside>
+</main></div>
+<script>
+const $=id=>document.getElementById(id);
+const LV=[['🙂','Stable','All metrics at baseline'],['😐','Watch','Threat indicators rising, no sign of penetration'],['😟','Imminent','Indicators point to likely exploitation soon'],['😠','Active','Indicators consistent with active exploitation'],['🤒','Degraded','Indicators consistent with damage in progress'],['💀','Critical','Indicators consistent with widespread damage']];
+const CL=['#3ddc97','#c9d65a','#f5b942','#ff7a45','#ff4d6d','#b57cff'],TH=[0,20,40,60,78,92];
+let score=16,target=0,pin=0,dgT=1200,dgs=[],rc={};
+const lv=s=>TH.reduce((a,t,i)=>s>=t?i:a,0);
+const SG=[['Exploited vulnerabilities','CISA KEV',0],['Botnet command servers','abuse.ch',0],['Scan and attack volume','DShield',0],['DDoS volume','Cloudflare Radar',0],['Internet outages','Cloudflare Radar',0],['Takedowns and patches','abuse.ch',1]];
+SG.forEach(s=>s.h=Array(24).fill(1));
+const ratio=s=>{const n=(Math.random()-.5)*.12;return s[2]?Math.max(.4,1.35-score/80+n):.75+score/42+n};
+function tick(){
+ if(pin>0){pin--;score+=(target-score)*.4}else if(live&&live.live_count>0)score+=(live.score-score)*.5;else score+=(16-score)*.06+(Math.random()-.5)*5;
+ score=Math.max(0,Math.min(100,score));
+ SG.forEach(s=>{s.h.push(ratio(s));s.h.shift()});
+ document.querySelector('.tag').textContent=live&&live.live_count>0?'Live: '+live.live_count+' of '+live.total+' feeds':'Simulated data';
+ ND.forEach(n=>{n.hp=Math.min(100,n.hp+(n.dead?5:4));if(n.dead&&n.hp>=40)n.dead=false});
+ render();
+}
+function rowsData(){return live&&live.live_count>0?live.signals:SG.map(s=>({name:s[0],source:s[1],ratio:s.h[23],spark:s.h,state:'sim',kind:s[2]?'good':'bad'}))}
+function render(){
+ const i=lv(score),c=CL[i];
+ document.documentElement.style.setProperty('--lv',c);
+ const top=live&&live.live_count>0?live.reasons:SG.filter(s=>!s[2]).sort((a,b)=>b.h[23]-a.h[23]).slice(0,2).map(s=>s[0].toLowerCase());
+ $('sl').innerHTML=`<div class="steps">${LV.map((l,k)=>`<button class="st${k==i?' on':''}" data-k="${k}" aria-label="Preview ${l[1]}"><span class="e">${l[0]}</span><small>${l[1]}</small></button>`).join('')}</div><div class="meter"><i style="width:${score}%;background:${c}"></i></div><div class="info"><span style="color:${c}">${LV[i][2]}</span><span class="mu">Score ${Math.round(score)} of 100${top.length?', driven by '+top.join(' and '):''}</span></div>`;
+ $('sg').innerHTML='<h3>Signals against baseline</h3>'+rowsData().map(r=>{const ok=r.state==='live'||r.state==='sim',x=r.ratio,col=r.color||(!ok?'#8497aa':r.kind==='good'?(x<.9?'#f5b942':'#3ddc97'):(x>1.6?'#ff4d6d':x>1.2?'#f5b942':'#3ddc97')),sp=r.spark||[],pts=sp.map((v,k)=>`${(k*96/Math.max(1,sp.length-1)).toFixed(1)},${(22-Math.min(v,3)/3*20).toFixed(1)}`).join(' '),val=r.text||(ok&&x!=null?x.toFixed(1)+'x':{calibrating:'calibrating',nokey:'needs key'}[r.state]||'offline');return `<div class="row"><div>${r.name}<small>${r.source}${r.state==='sim'?' (simulated)':''}</small></div><b style="color:${col};font-size:${ok?14:11}px">${val}</b><svg width="64" height="24" viewBox="0 0 96 24" aria-hidden="true"><polyline fill="none" stroke="${col}" stroke-width="1.5" points="${pts}"/></svg></div>`}).join('');
+}
+$('sl').onclick=e=>{const b=e.target.closest('.st');if(!b)return;const k=+b.dataset.k;target=(TH[k]+(TH[k+1]??100))/2;score=target;pin=15;digest();render();drawDg()};
+function digest(){
+ const i=lv(score),t=new Date().toISOString().slice(11,16),top=SG.filter(s=>!s[2]).sort((a,b)=>b.h[23]-a.h[23])[0],best=Object.keys(rc).sort((a,b)=>rc[b]-rc[a])[0]||'still collecting';
+ dgs.unshift({t,x:`Posture ${LV[i][1].toLowerCase()} (${Math.round(score)}). ${top[0]} at ${top.h[23].toFixed(1)}x baseline. Busiest route: ${best}.`});
+ dgs=dgs.slice(0,3);dgT=1200;rc={};
+}
+function drawDg(){
+ let sec=dgT,items=dgs;
+ if(live&&live.live_count>0){sec=Math.max(0,Math.round(live.next_at-Date.now()/1000));items=live.digests}
+ const m=Math.floor(sec/60),r=String(sec%60).padStart(2,'0');
+ $('dg').innerHTML=`<h3>20-minute digest <span class="mu" style="float:right;font-weight:400">next in ${m}:${r}</span></h3>`+(items.length?items:[{t:'--:--',x:'Waiting for the first digest.'}]).map((d,k)=>`<p style="margin:${k?'8px':'0'} 0 0;font-size:${k?12:13}px;color:${k?'var(--mu)':'var(--tx)'}"><span class="mu">${d.t} UTC</span> ${d.x}</p>`).join('');
+}
+const POLY=[
+[[-168,66],[-140,70],[-95,72],[-80,70],[-62,60],[-55,50],[-67,44],[-76,35],[-81,25],[-97,26],[-105,20],[-95,16],[-85,10],[-78,8],[-90,14],[-105,23],[-117,32],[-124,40],[-125,49],[-135,58],[-152,59],[-166,60]],
+[[-55,82],[-20,83],[-20,70],[-42,60],[-55,68]],
+[[-78,8],[-60,10],[-50,0],[-35,-6],[-40,-22],[-48,-28],[-58,-38],[-65,-42],[-68,-55],[-74,-50],[-72,-30],[-71,-18],[-81,-5]],
+[[-10,36],[-9,44],[-1,49],[5,53],[8,57],[14,56],[20,60],[28,70],[45,68],[70,73],[100,77],[140,72],[170,70],[180,66],[160,58],[142,52],[135,43],[128,35],[122,30],[120,22],[108,16],[105,9],[100,3],[98,15],[92,22],[80,10],[73,20],[67,25],[57,25],[52,17],[43,13],[35,28],[35,36],[27,36],[20,40],[12,38],[3,43]],
+[[-17,21],[-10,35],[10,37],[32,31],[43,12],[51,11],[40,-3],[40,-15],[33,-27],[20,-35],[12,-17],[9,-1],[-8,4],[-17,14]],
+[[114,-22],[130,-12],[142,-11],[153,-26],[147,-38],[135,-35],[115,-34]],
+[[-6,50],[2,52],[-3,58],[-7,55]],[[130,32],[141,36],[142,44],[138,38]],[[95,5],[105,-6],[120,-9],[140,-8],[130,-1],[110,2]]];
+const ND=[['Washington',-77,39],['Los Angeles',-118,34],['Sao Paulo',-47,-23],['London',-0.1,51.5],['Frankfurt',8.7,50],['Lagos',3.4,6.5],['Johannesburg',28,-26],['Moscow',37.6,55.8],['Dubai',55,25],['Mumbai',72.9,19],['Singapore',103.8,1.3],['Beijing',116,40],['Tokyo',139.7,35.7],['Sydney',151,-34]];
+ND.forEach(n=>{n.hp=100;n.ch=0;n.fl=-1e9;n.fc='#fff';n.hu=-1e9;n.dead=false});
+const CC={US:[-98,39],DE:[10,51],NL:[5,52],FR:[2,46],GB:[-2,54],RU:[60,60],CN:[104,35],IN:[78,22],BR:[-52,-10],CA:[-100,57],JP:[138,36],KR:[127,37],SG:[104,1.3],HK:[114,22],UA:[31,49],PL:[19,52],RO:[25,46],BG:[25,43],TR:[35,39],IT:[12,42],ES:[-4,40],SE:[16,62],CH:[8,47],AT:[14,47],CZ:[15,49],LV:[25,57],LT:[24,55],MD:[29,47],KZ:[67,48],IR:[53,32],ID:[113,-2],VN:[106,16],TH:[101,15],AU:[134,-25],ZA:[24,-29],NG:[8,10],EG:[30,27],MX:[-102,23],AR:[-64,-34],IE:[-8,53],FI:[26,64],NO:[9,61],LU:[6,49.8],BE:[4.5,50.6],PT:[-8,39.5],IL:[35,31],AE:[54,24]};
+const OR={};
+function pickOrigin(){const o=live.origins.filter(x=>CC[x.cc]),tot=o.reduce((s,x)=>s+x.n,0);let r=Math.random()*tot;for(const x of o){r-=x.n;if(r<=0)return OR[x.cc]||(OR[x.cc]=Object.assign([x.cc,CC[x.cc][0],CC[x.cc][1]],{hp:100,ch:0,fl:-1e9,fc:'#fff',hu:-1e9,dead:false,real:1}))}return null}
+const TY=[['DDoS','#ff4d6d'],['Scan','#f5b942'],['Exploit','#ff7a45'],['Malware','#b57cff']];
+$('leg').innerHTML=TY.map(t=>`<span><i style="background:${t[1]}"></i>${t[0]}</span>`).join('')+'<span><i style="background:#e879f9"></i>C2 origin</span><span><i style="background:#5ad1ff"></i>Blocked</span><span><i style="background:#3ddc97"></i>Fort healthy</span><span>Live telemetry: real CISA KEV, abuse.ch C2s, SANS ISC Live arcs start at real C2 host countries; targets are illustrative Global Status feeds</span>';
+const cv=$('map'),cx=cv.getContext('2d'),base=document.createElement('canvas');
+let W=1,H=1,mr={x:0,y:0,w:1,h:1},dpr=1,arcs=[],rip=[],pops=[],nxt=0,logs=[],last=0;
+const pt=(lo,la)=>[mr.x+(lo+180)/360*mr.w,mr.y+(80-la)/138*mr.h];
+function size(){
+ const b=cv.parentElement;dpr=Math.min(devicePixelRatio||1,1.5);W=b.clientWidth;H=b.clientHeight;
+ cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0);
+ const k=Math.min(W/360,H/138);mr={x:(W-360*k)/2,y:(H-138*k)/2,w:360*k,h:138*k};
+ const m=document.createElement('canvas');m.width=360;m.height=138;const g=m.getContext('2d');g.fillStyle='#fff';
+ POLY.forEach(p=>{g.beginPath();p.forEach(([lo,la],j)=>j?g.lineTo(lo+180,80-la):g.moveTo(lo+180,80-la));g.fill()});
+ const d=g.getImageData(0,0,360,138).data;
+ base.width=W*dpr;base.height=H*dpr;const bg=base.getContext('2d');bg.setTransform(dpr,0,0,dpr,0,0);bg.fillStyle='#2b4358';
+ const r=Math.max(.8,mr.w/360*.55);
+ for(let y=1;y<138;y+=3)for(let x=1;x<360;x+=3)if(d[(y*360+x)*4+3]>0)bg.fillRect(mr.x+x/360*mr.w-r,mr.y+y/138*mr.h-r,r*2,r*2);
+}
+function spawn(){
+ let a=ND[Math.random()*ND.length|0],b;if(live&&live.live_count>0){a=live.origins&&live.origins.length?pickOrigin():null;if(!a)return}if(a.dead)return;do b=ND[Math.random()*ND.length|0];while(b==a);
+ const t=a.real?['C2 server','#e879f9']:TY[Math.random()*4|0],k=a[0]+' to '+b[0];
+ const n0=performance.now(),sup=a.ch>=8;
+ arcs.push({a,b,t,s:n0,d:1500+Math.random()*700,sup});rc[k]=(rc[k]||0)+1;
+ if(sup){a.ch=0;a.fl=n0;a.fc='#fff';pops.push({n:a,s:n0,c:t[1]});for(let j=1;j<=5;j++)arcs.push({a,b,t,s:n0+j*110,d:1300+Math.random()*400,sup:1});logs.unshift(`<div style="color:#fff">SUPER ${k}</div>`)}else a.ch+=1+(score/25|0);
+ logs.unshift(`<div><span style="color:${t[1]}">${t[0]}</span> ${k}</div>`);logs=logs.slice(0,4);$('log').innerHTML=logs.join('');
+}
+function fort(n,now){
+ const[x,y]=pt(n[1],n[2]),u=Math.max(5,mr.w/360*5),ru=n.dead,X=x+(now-n.hu<300?(Math.random()-.5)*3:0);
+ const col=ru?'#59636d':n.hp<40?'#ff4d6d':n.hp<70?'#f5b942':'#3ddc97',pw=Math.min(1,n.ch/8);
+ if(!ru&&pw>0){cx.fillStyle=col;cx.globalAlpha=.1+.3*pw;cx.beginPath();cx.arc(X,y,u*(1.6+pw*.9),0,7);cx.fill();cx.globalAlpha=1}
+ cx.fillStyle=col;cx.fillRect(X-u,y-u*.6,u*2,u*1.4);
+ for(let j=-1;j<=1;j++)cx.fillRect(X+j*u*.7-u*.25,y-u,u*.5,u*.45);
+ if(ru){cx.globalAlpha=.4;cx.beginPath();cx.arc(X,y-u*1.4-(now/40%8),u*.5,0,7);cx.fill();cx.globalAlpha=1}
+ cx.fillStyle='#08111b';cx.fillRect(X-u*.25,y+u*.05,u*.5,u*.75);
+ cx.fillStyle='#1c2e40';cx.fillRect(X-u,y+u*1.05,u*2,2);cx.fillStyle=col;cx.fillRect(X-u,y+u*1.05,u*2*Math.max(0,n.hp)/100,2);
+ if(!ru){cx.fillStyle='#fff';cx.fillRect(X-u,y+u*1.05+3,u*2*pw,2)}
+ if(now-n.fl<250){cx.globalAlpha=1-(now-n.fl)/250;cx.strokeStyle=n.fc;cx.lineWidth=2;cx.beginPath();cx.arc(X,y,u*1.6+(now-n.fl)/12,0,7);cx.stroke();cx.globalAlpha=1;cx.lineWidth=1.4}
+}
+function frame(ts){
+ requestAnimationFrame(frame);if(document.hidden||ts-last<33)return;last=ts;
+ cx.clearRect(0,0,W,H);cx.drawImage(base,0,0,W,H);
+ const i=lv(score),now=performance.now();
+ if(now>=nxt&&arcs.length<40){spawn();nxt=now+Math.max(160,900-score*7)}
+ ND.forEach(n=>fort(n,now));
+ arcs=arcs.filter(a=>{
+  const t=(now-a.s)/a.d;if(t<0)return true;
+  if(t>=1){const b=a.b,blk=!b.dead&&Math.random()<Math.max(.15,.92-score/110-(a.sup?.3:0));b.fl=now;
+   if(blk)b.fc='#5ad1ff';else{b.fc='#ff4d6d';b.hu=now;b.hp-=(4+score/12)*(a.sup?3:1);if(b.hp<=0){b.hp=0;b.dead=true}}
+   rip.push({p:pt(b[1],b[2]),s:now,c:blk?'#5ad1ff':a.t[1]});return false}
+  const[x0,y0]=pt(a.a[1],a.a[2]),[x1,y1]=pt(a.b[1],a.b[2]),mx=(x0+x1)/2,my=(y0+y1)/2-Math.hypot(x1-x0,y1-y0)*.25;
+  const q=u=>[(1-u)*(1-u)*x0+2*(1-u)*u*mx+u*u*x1,(1-u)*(1-u)*y0+2*(1-u)*u*my+u*u*y1];
+  cx.strokeStyle=a.sup?'#fff':a.t[1];cx.lineWidth=a.sup?3:1.4;cx.globalAlpha=.8;cx.beginPath();
+  const u0=Math.max(0,t-.35);for(let j=0;j<=10;j++){const[px,py]=q(u0+(t-u0)*j/10);j?cx.lineTo(px,py):cx.moveTo(px,py)}cx.stroke();
+  const[hx,hy]=q(t);cx.globalAlpha=1;cx.fillStyle='#fff';cx.beginPath();cx.arc(hx,hy,a.sup?4:2,0,7);cx.fill();return true});
+ rip=rip.filter(r=>{const t=(now-r.s)/900;if(t>=1)return false;cx.globalAlpha=1-t;cx.strokeStyle=r.c;cx.beginPath();cx.arc(r.p[0],r.p[1],3+t*16,0,7);cx.stroke();cx.globalAlpha=1;return true});
+ pops=pops.filter(p=>{const t=(now-p.s)/1100;if(t>=1)return false;const[x,y]=pt(p.n[1],p.n[2]);cx.globalAlpha=1-t;cx.fillStyle=p.c;cx.font='bold '+Math.max(12,mr.w/360*9)+'px system-ui';cx.textAlign='center';cx.fillText('SUPER',x,y-mr.w/360*8-t*24);cx.globalAlpha=1;return true});
+}
+setInterval(()=>{$('clk').textContent=new Date().toISOString().slice(0,19).replace('T',' ')+' UTC';if(--dgT<=0)digest();drawDg()},1000);
+let live=null;
+async function pull(){try{const r=await fetch('/api/state');live=await r.json();render();drawDg()}catch(e){live=null}}
+pull();setInterval(pull,60000);
+setInterval(tick,4000);
+new ResizeObserver(size).observe(cv.parentElement);
+digest();tick();drawDg();size();requestAnimationFrame(frame);
+</script></body></html>
